@@ -33,6 +33,7 @@ app.Run(async (HttpContext context) =>
 
         }
     }
+
     else if (context.Request.Method == "POST")
     {
         if (context.Request.Path.StartsWithSegments("/employees"))
@@ -69,9 +70,54 @@ app.Run(async (HttpContext context) =>
 
         }
     }
+
+    else if (context.Request.Method == "PUT")
+    {
+        if (context.Request.Path.StartsWithSegments("/employees"))
+        {
+            using var reader = new StreamReader(context.Request.Body);
+            var body = await reader.ReadToEndAsync();
+            var employee = JsonSerializer.Deserialize<Employee>(body);
+
+            var result = EmployeesRepository.UpdateEmployee(employee);
+            if (result)
+            {
+                await context.Response.WriteAsync("Employee update successfully.");
+
+            }
+            else
+            {
+                await context.Response.WriteAsync("Employee not found ");
+            }
+        }
+    }
+
+    else if (context.Request.Method == "DELETE")
+    {
+        if (context.Request.Path.StartsWithSegments("/employees"))
+        {
+            if (context.Request.Query.ContainsKey("id"))
+            {
+                var id = context.Request.Query["id"];
+                if (int.TryParse(id, out int employeeId))
+                {
+                    var reasult = EmployeesRepository.DeleteEmployee(employeeId);
+
+                    if (reasult)
+                    {
+
+                        await context.Response.WriteAsync("Employee update successfully.");
+                    }
+                    else
+                    {
+                        await context.Response.WriteAsync("Employee not found.");
+                    }
+                }
+            }
+        }
+    }
 });
 app.Run();
-
 
 public static class EmployeesRepository
 {
@@ -90,6 +136,35 @@ public static class EmployeesRepository
             employees.Add(employee);
         }
     }
+    public static bool UpdateEmployee(Employee? employee)
+    {
+        if (employee is not null)
+        {
+            var emp = employees.FirstOrDefault(x => x.Id == employee.Id);
+            if (emp is not null)
+            {
+                emp.Name = employee.Name;
+                emp.Position = employee.Position;
+                emp.Salary = employee.Salary;
+
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static bool DeleteEmployee(int id)
+    {
+        var emp = employees.FirstOrDefault(x => x.Id == id);
+        if (emp is not null)
+        {
+            employees.Remove(emp);
+            return true;
+        }
+        return false;
+    }
+
+
     public class Employee
     {
         public int Id { get; set; }
