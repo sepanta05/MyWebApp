@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.DataProtection.KeyManagement;
+
 using System.Text.Json;
 using static EmployeesRepository;
 
@@ -10,43 +11,117 @@ app.Run(async (HttpContext context) =>
 {
     if (context.Request.Method == "GET")
     {
-    if (context.Request.Path.StartsWithSegments("/"))
-    {
-
-      
-        await context.Response.WriteAsync($"method is: {context.Request.Method}\r\n");
-
-        await context.Response.WriteAsync($"Url is: {context.Request.Method}\r\n");
-
-        await context.Response.WriteAsync($"\r\nHeaders:\r\n");
-        foreach (var key in context.Response.Headers.Keys)
+        if (context.Request.Path.StartsWithSegments("/"))
         {
-            await context.Response.WriteAsync($"{key}: {context.Request.Headers[key]}\r\n");
-        }
-    }
-    else if (context.Request.Path.StartsWithSegments("/employees"))
-    {
+            await context.Response.WriteAsync($"method is: {context.Request.Method}\r\n");
 
+            await context.Response.WriteAsync($"Url is: {context.Request.Method}\r\n");
+
+            await context.Response.WriteAsync($"\r\nHeaders:\r\n");
+            foreach (var key in context.Response.Headers.Keys)
+            {
+                await context.Response.WriteAsync($"{key}: {context.Request.Headers[key]}\r\n");
+            }
+        }
+        else if (context.Request.Path.StartsWithSegments("/employees"))
+        {
             var employees = EmployeesRepository.GetEmployees();
-            foreach (var employee in employees) 
+            foreach (var employee in employees)
             {
                 await context.Response.WriteAsync($"{employee.Name}:{employee.Position}\r\n");
             }
-            //  await context.Response.WriteAsJsonAsync("Eployees List");
+
         }
     }
+
     else if (context.Request.Method == "POST")
     {
         if (context.Request.Path.StartsWithSegments("/employees"))
         {
             using var reader = new StreamReader(context.Request.Body);
             var body = await reader.ReadToEndAsync();
-         var employee = JsonSerializer.Deserialize<Employee>(body);
+            var employee = JsonSerializer.Deserialize<Employee>(body);
 
+            EmployeesRepository.AddEmployee(employee);
+        }
+
+        if (context.Request.Path.StartsWithSegments("/"))
+        {
+
+
+            await context.Response.WriteAsync($"method is: {context.Request.Method}\r\n");
+
+            await context.Response.WriteAsync($"Url is: {context.Request.Method}\r\n");
+
+            await context.Response.WriteAsync($"\r\nHeaders:\r\n");
+            foreach (var key in context.Response.Headers.Keys)
+            {
+                await context.Response.WriteAsync($"{key}: {context.Request.Headers[key]}\r\n");
+            }
+        }
+        else if (context.Request.Path.StartsWithSegments("/employees"))
+        {
+
+            var employees = EmployeesRepository.GetEmployees();
+            foreach (var employee in employees)
+            {
+                await context.Response.WriteAsync($"{employee.Name}:{employee.Position}\r\n");
+            }
+
+        }
+    }
+
+    else if (context.Request.Method == "PUT")
+    {
+        if (context.Request.Path.StartsWithSegments("/employees"))
+        {
+            using var reader = new StreamReader(context.Request.Body);
+            var body = await reader.ReadToEndAsync();
+            var employee = JsonSerializer.Deserialize<Employee>(body);
+
+            var result = EmployeesRepository.UpdateEmployee(employee);
+            if (result)
+            {
+                await context.Response.WriteAsync("Employee update successfully.");
+
+            }
+            else
+            {
+                await context.Response.WriteAsync("Employee not found ");
+            }
+        }
+    }
+
+    else if (context.Request.Method == "DELETE")
+    {
+        if (context.Request.Path.StartsWithSegments("/employees"))
+        {
+            if (context.Request.Query.ContainsKey("id"))
+            {
+                var id = context.Request.Query["id"];
+                if (int.TryParse(id, out int employeeId))
+                {
+                    var reasult = EmployeesRepository.DeleteEmployee(employeeId);
+
+                    if (reasult)
+                    {
+
+                        await context.Response.WriteAsync("Employee update successfully.");
+                    }
+                    else
+                    {
+                        await context.Response.WriteAsync("Employee not found.");
+                    }
+                }
+            }
+        }
     }
 });
-
 app.Run();
+
+public static class EmployeesRepository
+{
+
     private static List<Employee> employees = new List<Employee>
     {
         new Employee (1,"sepanta","....",10000 ),
@@ -60,17 +135,49 @@ app.Run();
         {
             employees.Add(employee);
         }
-}
-public class Employee
-{
-    public int Id { get; set; }
-    public string Name { get; set; }
-    public double Salary { get; set; }
+    }
+    public static bool UpdateEmployee(Employee? employee)
     {
-        Id = id; 
-        Name = name; 
-        Position = position;
-        Salary = salary;
+        if (employee is not null)
+        {
+            var emp = employees.FirstOrDefault(x => x.Id == employee.Id);
+            if (emp is not null)
+            {
+                emp.Name = employee.Name;
+                emp.Position = employee.Position;
+                emp.Salary = employee.Salary;
+
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public static bool DeleteEmployee(int id)
+    {
+        var emp = employees.FirstOrDefault(x => x.Id == id);
+        if (emp is not null)
+        {
+            employees.Remove(emp);
+            return true;
+        }
+        return false;
+    }
+
+
+    public class Employee
+    {
+        public int Id { get; set; }
+        public string Name { get; set; }
+        public string Position { get; set; }
+        public double Salary { get; set; }
+        public Employee(int id, string name, string position, double salary)
+        {
+            Id = id;
+            Name = name;
+            Position = position;
+            Salary = salary;
+        }
     }
 }
-}
+
